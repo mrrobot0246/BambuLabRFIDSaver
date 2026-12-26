@@ -13,11 +13,16 @@
 #define RC522_SS_PIN   5
 #define RC522_RST_PIN  27
 
+
+
 #define PN532_IRQ      4
 #define PN532_RESET    15
 
+
 MFRC522 mfrc522(RC522_SS_PIN, RC522_RST_PIN);
 Adafruit_PN532 nfc(PN532_IRQ, PN532_RESET);
+
+
 
 const uint8_t masterKey[16] = {
   0x9a, 0x75, 0x9c, 0xf2, 0xc4, 0xf7, 0xca, 0xff,
@@ -25,14 +30,15 @@ const uint8_t masterKey[16] = {
 };
 const uint8_t kdfContext[7] = {'R', 'F', 'I', 'D', '-', 'B', 0x00};
 
+
 uint8_t defaultKey[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 uint8_t zeroKey[6]    = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
-
 uint8_t factoryTrailer[16] = {
   0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
   0xFF, 0x07, 0x80, 0x69,
   0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
 };
+
 
 const int MAX_AUTH_RETRIES = 5;
 
@@ -46,14 +52,11 @@ int mbedtls_hkdf(const mbedtls_md_info_t *md, const unsigned char *salt,
   unsigned char prk[MBEDTLS_MD_MAX_SIZE];
 
   ret = mbedtls_hkdf_extract(md, salt, salt_len, ikm, ikm_len, prk);
-
   if (ret == 0) {
     ret = mbedtls_hkdf_expand(md, prk, mbedtls_md_get_size(md),
                                info, info_len, okm, okm_len);
   }
-
   mbedtls_platform_zeroize(prk, sizeof(prk));
-
   return ret;
 }
 
@@ -66,24 +69,19 @@ int mbedtls_hkdf_extract(const mbedtls_md_info_t *md,
 
   if (salt == NULL) {
     size_t hash_len;
-
     if (salt_len != 0) {
       return MBEDTLS_ERR_HKDF_BAD_INPUT_DATA;
     }
-
     hash_len = mbedtls_md_get_size(md);
-
     if (hash_len == 0) {
       return MBEDTLS_ERR_HKDF_BAD_INPUT_DATA;
     }
-
     salt = null_salt;
     salt_len = hash_len;
   }
 
   return mbedtls_md_hmac(md, salt, salt_len, ikm, ikm_len, prk);
 }
-
 int mbedtls_hkdf_expand(const mbedtls_md_info_t *md, const unsigned char *prk,
                          size_t prk_len, const unsigned char *info,
                          size_t info_len, unsigned char *okm, size_t okm_len)
@@ -100,28 +98,21 @@ int mbedtls_hkdf_expand(const mbedtls_md_info_t *md, const unsigned char *prk,
   if (okm == NULL) {
     return MBEDTLS_ERR_HKDF_BAD_INPUT_DATA;
   }
-
   hash_len = mbedtls_md_get_size(md);
-
   if (prk_len < hash_len || hash_len == 0) {
     return MBEDTLS_ERR_HKDF_BAD_INPUT_DATA;
   }
-
   if (info == NULL) {
     info = (const unsigned char *) "";
     info_len = 0;
   }
-
   n = okm_len / hash_len;
-
   if (okm_len % hash_len != 0) {
     n++;
   }
-
   if (n > 255) {
     return MBEDTLS_ERR_HKDF_BAD_INPUT_DATA;
   }
-
   mbedtls_md_init(&ctx);
 
   if ((ret = mbedtls_md_setup(&ctx, md, 1)) != 0) {
@@ -163,6 +154,8 @@ exit:
 }
 
 
+
+
 bool deriveKeys(const uint8_t *uid, size_t uidLen, uint8_t outKeys[16][6]) {
   uint8_t okm[96];
 
@@ -194,8 +187,6 @@ void printHexBlock(const char *label, uint8_t *data, int len) {
   Serial.println();
 }
 
-
-
 bool pn532AuthKeyB(uint8_t *uid, uint8_t *uidLength, int block, uint8_t *keyData, int *attemptsOut) {
   bool ok = false;
   int attempts = 0;
@@ -216,6 +207,9 @@ bool pn532AuthKeyB(uint8_t *uid, uint8_t *uidLength, int block, uint8_t *keyData
   if (attemptsOut != nullptr) *attemptsOut = attempts;
   return ok;
 }
+
+
+
 
 void pn532Dump() {
   Serial.println(F("[pn532Dump] Tap a card..."));
@@ -267,6 +261,8 @@ void pn532Dump() {
   Serial.println(F("[pn532Dump] Done."));
 }
 
+
+
 void pn532Reset() {
   Serial.println(F("[pn532Reset] Tap a card..."));
 
@@ -278,17 +274,14 @@ void pn532Reset() {
   }
 
   printHexBlock("UID:", uid, uidLength);
-
   uint8_t derivedKeys[16][6];
   if (!deriveKeys(uid, uidLength, derivedKeys)) {
     Serial.println(F("Key derivation failed"));
     return;
   }
-
   for (int sector = 0; sector < 16; sector++) {
     int trailer = (sector * 4) + 3;
     int attempts = 0;
-
     bool derivedOk = pn532AuthKeyB(uid, &uidLength, trailer, derivedKeys[sector], &attempts);
 
     if (derivedOk) {
@@ -366,9 +359,10 @@ bool rc522AuthKeyB(int block, uint8_t *keyData, int *attemptsOut) {
   return ok;
 }
 
+
+
 void rc522Dump() {
   Serial.println(F("[rc522Dump] Tap a card..."));
-
   while (!mfrc522.PICC_IsNewCardPresent() || !mfrc522.PICC_ReadCardSerial()) {
     delay(50);
   }
@@ -378,8 +372,9 @@ void rc522Dump() {
   for (int sector = 0; sector < 16; sector++) {
     int trailer = (sector * 4) + 3;
     int attempts = 0;
-
+   
     bool ok = rc522AuthKeyB(trailer, defaultKey, &attempts);
+ 
 
     Serial.print(F("Sector "));
     Serial.print(sector);
@@ -390,7 +385,6 @@ void rc522Dump() {
       Serial.println(F(" attempts"));
       continue;
     }
-
     Serial.print(F(": auth OK after "));
     Serial.print(attempts);
     Serial.println(F(" attempt(s)"));
@@ -399,7 +393,6 @@ void rc522Dump() {
       int block = (sector * 4) + off;
       byte data[18];
       byte size = sizeof(data);
-
       MFRC522::StatusCode status = mfrc522.MIFARE_Read(block, data, &size);
       if (status == MFRC522::STATUS_OK) {
         char label[16];
@@ -421,18 +414,16 @@ void rc522Dump() {
 
 void rc522Reset() {
   Serial.println(F("[rc522Reset] Tap a card..."));
-
   while (!mfrc522.PICC_IsNewCardPresent() || !mfrc522.PICC_ReadCardSerial()) {
     delay(50);
   }
-
   printHexBlock("UID:", mfrc522.uid.uidByte, mfrc522.uid.size);
-
   uint8_t derivedKeys[16][6];
   if (!deriveKeys(mfrc522.uid.uidByte, mfrc522.uid.size, derivedKeys)) {
     Serial.println(F("Key derivation failed"));
     return;
   }
+
 
   for (int sector = 0; sector < 16; sector++) {
     int trailer = (sector * 4) + 3;
@@ -447,7 +438,6 @@ void rc522Reset() {
 
       MFRC522::StatusCode status = mfrc522.MIFARE_Write(trailer, factoryTrailer, 16);
       Serial.println(status == MFRC522::STATUS_OK ? F("  -> Reset OK") : F("  -> Write failed"));
-
       mfrc522.PCD_StopCrypto1();
 
     } else {
@@ -462,7 +452,6 @@ void rc522Reset() {
       } else {
         int zeroAttempts = 0;
         bool zeroOk = rc522AuthKeyB(trailer, zeroKey, &zeroAttempts);
-
         Serial.print(F("Sector "));
         Serial.print(sector);
         Serial.println(zeroOk ? F(": zero key OK") : F(": no key worked"));
@@ -473,7 +462,6 @@ void rc522Reset() {
 
     delay(50);
   }
-
   mfrc522.PICC_HaltA();
   Serial.println(F("[rc522Reset] Done."));
 }
@@ -484,16 +472,15 @@ void printMenu() {
   Serial.println(F("Commands: rc522Dump | rc522Reset | pn532Dump | pn532Reset"));
 }
 
+
+
 void setup() {
   Serial.begin(115200);
   while (!Serial);
-
   SPI.begin();
   mfrc522.PCD_Init();
-
   Wire.begin();
   nfc.begin();
-
   uint32_t versiondata = nfc.getFirmwareVersion();
   if (!versiondata) {
     Serial.println(F("WARNING: PN532 not detected - pn532Dump/pn532Reset won't work"));
@@ -505,11 +492,14 @@ void setup() {
   printMenu();
 }
 
+
 void loop() {
   if (!Serial.available()) return;
 
   String cmd = Serial.readStringUntil('\n');
   cmd.trim();
+
+
 
   if (cmd == "rc522Dump") {
     rc522Dump();
